@@ -15,6 +15,8 @@ upgrading.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-26
+
 ### Added
 
 - **Exact money conversion:** `toMinorUnits("19.99", 2)` is `1999`,
