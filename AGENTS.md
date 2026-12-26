@@ -50,6 +50,10 @@ PHP twin is `laravel-catalog`.
   (`active: false`) and creates a replacement, so the Stripe price id changes.
 - **Money is integer minor units** (`unitAmount: 2900` is 29.00), never floats. A
   tiered or custom-amount price has `unitAmount: null`, which is not zero.
+- **Never convert a price with `* 100`.** `toMinorUnits("19.99", currencyExponent("USD"))`
+  is exact, takes the string the user typed, and throws `MoneyPrecisionError`
+  rather than rounding. `formatMinorUnits` is the way back. JPY has no minor
+  unit and KWD has three digits, so look the exponent up.
 
 ## When you build with this kit
 

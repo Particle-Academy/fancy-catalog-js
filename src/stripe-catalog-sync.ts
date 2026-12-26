@@ -352,12 +352,20 @@ function errorMessage(e: unknown): string {
  *
  * `null` and `undefined` both mean "no unit amount" and compare equal to each
  * other; either compares UNEQUAL to a number, including 0.
+ *
+ * Everything else is compared as a number, as the PHP and Python versions do.
+ * Stripe returns a number, while a store may hand back the string its database
+ * driver gave it (Postgres `bigint`). `1999 === "1999"` is false, and a false
+ * difference here archives a live price.
  */
-export function sameAmount(a: number | null | undefined, b: number | null | undefined): boolean {
+export function sameAmount(
+  a: number | string | null | undefined,
+  b: number | string | null | undefined,
+): boolean {
   const an = a ?? null;
   const bn = b ?? null;
   if (an === null || bn === null) {
     return an === null && bn === null;
   }
-  return an === bn;
+  return Number(an) === Number(bn);
 }

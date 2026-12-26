@@ -15,6 +15,19 @@ upgrading.
 
 ## [Unreleased]
 
+### Added
+
+- **Exact money conversion:** `toMinorUnits("19.99", 2)` is `1999`,
+  `formatMinorUnits(1999, 2)` is `"19.99"`, `lineTotal(unitAmount, quantity)`,
+  and `currencyExponent("JPY")` is `0`. No float is involved, so
+  `Math.trunc(19.99 * 100) = 1998` cannot happen. Input it cannot convert
+  exactly is refused: a number, text that is not a plain decimal, a result past
+  `Number.MAX_SAFE_INTEGER`, or more decimals than the currency has
+  (`MoneyPrecisionError`). New exports; nothing to do unless you convert prices
+  by hand, in which case use these instead.
+- Tests: the shared `shared/money-minor-units` suite from `fancy-conformance`,
+  a new dev dependency. The PHP and Python versions run the same 26 rows.
+
 ### Changed
 
 - **CI: the lab-certificate gate verifies against the lab's rotated key list.**
@@ -31,6 +44,14 @@ upgrading.
 
 ### Fixed
 
+- **A unit amount stored as a numeric string no longer looks like a price
+  change.** Some database drivers return a `bigint` column as a string. `syncPrice`
+  compared `"1999"` with Stripe's `1999` by type, so every sync archived the live
+  price and created a replacement with a new id. The two are now compared as
+  numbers, as the PHP and Python versions do. Nothing to change in your code. If
+  your price store returns strings, look in Stripe for archived duplicates of
+  prices that did not change, and point anything that still uses an archived id
+  at the active one.
 - **`CHANGELOG.md` is now in the published tarball.** `files` did not whitelist it, so npm never shipped it — and this package puts breaking changes in MINOR releases and tells you in the README to read the entry before taking one. The instruction existed for the author, who has the file, and not for the consumer, who is the only one being instructed. Nothing for you to do; the file simply arrives from this release on.
 
 ### Security

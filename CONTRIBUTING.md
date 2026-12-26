@@ -67,7 +67,10 @@ populates it from the pivot; the semantics live over there.
 The PHP twin is the reference for behaviour; where they disagree, that is a
 finding, not a choice — and both have been wrong together at least once. Money
 arithmetic belongs in `fancy-conformance` as a fixture row, not in prose:
-integer minor units throughout, never floats.
+integer minor units throughout, never floats. `src/money.ts` runs the
+`shared/money-minor-units` rows in `tests/money.test.ts`; its refusals are tested
+there too, because a table of return values cannot express them. The suite
+version is pinned by `PINNED_SUITE_VERSION`: move it with the devDependency.
 
 ## Testing
 

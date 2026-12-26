@@ -38,6 +38,37 @@ describe("sameAmount", () => {
   });
 });
 
+describe("a unit amount held as a numeric string", () => {
+  // Postgres drivers hand a bigint column back as a string, and a store that
+  // passes it straight through is one missing cast. PHP and Python both compare
+  // the two as integers.
+  it("is the same money as the number Stripe returns", () => {
+    expect(sameAmount(1999, "1999")).toBe(true);
+    expect(sameAmount("1999", 1999)).toBe(true);
+    expect(sameAmount(1999, "2499")).toBe(false);
+    expect(sameAmount(null, "0")).toBe(false);
+  });
+
+  it("does not archive a live price on sync", async () => {
+    const { stub, stripe } = makeStripeStub({
+      retrievePrice: { id: "price_old", unit_amount: 1999, currency: "usd", billing_scheme: "per_unit" },
+    });
+    const catalog = createCatalog({ stripe });
+    const product = await catalog.createProduct({ name: "Mug", externalId: "prod_x" });
+    const price = await catalog.createPrice({
+      productId: product.id,
+      externalId: "price_old",
+      currency: "USD",
+      unitAmount: "1999" as unknown as number,
+      type: "one_time",
+    });
+
+    await catalog.syncPrice(price);
+
+    expect(stub.prices.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("a tiered price", () => {
   it("is sent to Stripe with NO unit_amount field at all", async () => {
     const { stub, stripe } = makeStripeStub();
