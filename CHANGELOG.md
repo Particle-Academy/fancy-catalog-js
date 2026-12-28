@@ -15,6 +15,8 @@ upgrading.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-28
+
 ### Fixed
 
 - **A lost answer from Stripe no longer makes a second product or price.** When Stripe
