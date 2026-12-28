@@ -15,6 +15,44 @@ upgrading.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A Stripe error no longer makes a second price.** `syncPrice` took every error as
+  "Stripe does not have this price" and created another one: after a timeout, a rate
+  limit, a wrong key, or when a later update failed. Now it creates a price again only
+  when Stripe says it does not exist (`resource_missing`). Any other error is thrown, and `externalId` stays
+  as it was.
+
+  What to do: usually nothing. Be ready for `syncPrice` to throw Stripe's error, and sync
+  again. If you wrap the Stripe client and throw your own errors, keep Stripe's `code` on
+  them: that is how a missing price is recognised.
+
+  To find second prices that were already made, list the active ones that share a
+  `price_id`. This only reads:
+
+  ```ts
+  const active = new Map<string, string[]>();
+  for await (const price of stripe.prices.list({ active: true, limit: 100 })) {
+    const id = price.metadata.price_id;
+    if (id) active.set(id, [...(active.get(id) ?? []), price.id]);
+  }
+  const duplicates = [...active].filter(([, ids]) => ids.length > 1);
+  ```
+
+  Per `price_id`, the price in your own `externalId` is the current one. Look at the
+  subscriptions on the others before you archive them in Stripe: a customer on an
+  old price keeps paying it.
+- **A tiered price is no longer replaced on every sync.** Stripe leaves the tiers out
+  of its answer unless they are asked for, and returns them in another form, so they
+  always looked changed: each sync archived the price and made a new one. The same
+  happened to a price where the customer chooses the amount. Nothing to do. The
+  archived copies can stay, and subscriptions on them keep working.
+- **A removed description, unit label or image list is now removed at Stripe too.**
+  It was left out of the update, so Stripe kept the old one. Usually nothing to do. If
+  somebody typed one of these only in Stripe's dashboard, put it in your app before the
+  next sync, which clears it otherwise. Stripe has no way to clear a statement
+  descriptor, so a removed one still stays there.
+
 ## [0.9.0] - 2026-12-28
 
 **If you sell in Ugandan shillings (UGX), check your prices before you upgrade.

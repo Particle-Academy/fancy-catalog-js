@@ -46,6 +46,12 @@ PHP twin is `laravel-catalog`.
 
 - **A plan is a Product with a recurring Price. There is no Plan model.** A product
   needs at least one price before it can sync.
+- **A sync throws Stripe's errors** (timeout, rate limit, wrong key) and leaves
+  `externalId` alone. Sync again; do not clear `externalId`, which would make a
+  second price. If you wrap the Stripe client, keep the `code` on its errors: a
+  missing price is recognised by `resource_missing`.
+- **Your app's description, unit label and images win.** A sync clears the ones
+  that are empty in your app, also when somebody typed them in Stripe's dashboard.
 - **Metadata reaches Stripe as strings.** A nested value is one JSON string there;
   parse it if you read it back from Stripe. Metadata over Stripe's limits (50
   keys, 40-character keys, 500-character values) throws `StripeMetadataError` and

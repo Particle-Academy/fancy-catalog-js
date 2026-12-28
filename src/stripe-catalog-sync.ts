@@ -91,7 +91,15 @@ export class StripeCatalogSync {
       }
 
       if (product.externalId) {
-        await this.stripe.products.update(product.externalId, stripeProductData);
+        await this.stripe.products.update(product.externalId, {
+          ...stripeProductData,
+          // Stripe keeps a field the request leaves out, so one that was removed
+          // here is sent empty, which clears it. Stripe has no way to clear
+          // statement_descriptor.
+          description: product.description || "",
+          unit_label: product.unitLabel || "",
+          images: product.images?.length ? product.images : "",
+        });
       } else {
         const before = await storedContents(this.products, product.id);
         const stripeProduct = await this.stripe.products.create(stripeProductData);
@@ -150,30 +158,26 @@ export class StripeCatalogSync {
       const stripePriceData = this.buildPriceData(price, product);
       const before = await storedContents(this.prices, price.id);
 
-      if (price.externalId) {
-        try {
-          const existing = await this.stripe.prices.retrieve(price.externalId);
-
-          if (this.pricingChanged(existing, price, stripePriceData)) {
-            // Archive old (immutable) price, then create the replacement.
-            await this.stripe.prices.update(price.externalId, { active: false });
-            const created = await this.stripe.prices.create(stripePriceData);
-            await saveExternalId(this.prices, price, before, created.id);
-          } else {
-            // Only metadata / active status changed.
-            await this.stripe.prices.update(price.externalId, {
-              active: price.active,
-              metadata: stripePriceData.metadata,
-            });
-          }
-        } catch {
-          // Price doesn't exist in Stripe anymore — recreate it.
-          const created = await this.stripe.prices.create(stripePriceData);
-          await saveExternalId(this.prices, price, before, created.id);
-        }
-      } else {
+      const create = async () => {
         const created = await this.stripe.prices.create(stripePriceData);
         await saveExternalId(this.prices, price, before, created.id);
+      };
+
+      const existing = price.externalId ? await this.findStripePrice(price.externalId) : null;
+      if (!price.externalId || !existing) {
+        await create();
+      } else if (this.pricingChanged(existing, price, stripePriceData)) {
+        // Archive old (immutable) price, then create the replacement. If either
+        // fails, externalId still names the old price, so the next sync does
+        // this again.
+        await this.stripe.prices.update(price.externalId, { active: false });
+        await create();
+      } else {
+        // Only metadata / active status changed.
+        await this.stripe.prices.update(price.externalId, {
+          active: price.active,
+          metadata: stripePriceData.metadata,
+        });
       }
 
       return price;
@@ -194,6 +198,23 @@ export class StripeCatalogSync {
       await this.syncPrice(price);
     }
     return (await this.products.find(product.id)) ?? product;
+  }
+
+  /**
+   * The price Stripe holds, or null when Stripe says there is none.
+   *
+   * Any other error is thrown: after a timeout or a rate limit the price may well
+   * exist, and creating it again would leave two on sale. The error is known by
+   * Stripe's `code`, because the `stripe` package is only a peer dependency.
+   */
+  private async findStripePrice(id: string): Promise<Stripe.Price | null> {
+    try {
+      // Stripe leaves the tiers out unless they are asked for.
+      return await this.stripe.prices.retrieve(id, { expand: ["tiers"] });
+    } catch (e) {
+      if ((e as { code?: unknown } | null)?.code === "resource_missing") return null;
+      throw e;
+    }
   }
 
   /** Build the Stripe price create/compare payload (port of the PHP `$stripePriceData`). */
@@ -305,12 +326,7 @@ export class StripeCatalogSync {
     }
     if ((existing.tiers_mode ?? null) !== (data.tiers_mode ?? null)) return true;
 
-    if (
-      JSON.stringify((existing as { tiers?: unknown }).tiers ?? []) !==
-      JSON.stringify(data.tiers ?? [])
-    ) {
-      return true;
-    }
+    if (comparableTiers(existing.tiers) !== comparableTiers(data.tiers)) return true;
     // Compared order-INSENSITIVELY: these are objects, and the two sides come
     // from different places -- Stripe returns its own key order, we build ours.
     // A plain JSON compare called identical pricing "changed", which archived a
@@ -320,12 +336,49 @@ export class StripeCatalogSync {
     if (!sameShape(existing.transform_quantity, data.transform_quantity)) {
       return true;
     }
-    if (!sameShape(existing.custom_unit_amount, data.custom_unit_amount)) {
+    if (
+      comparableCustomAmount(existing.custom_unit_amount) !==
+      comparableCustomAmount(data.custom_unit_amount)
+    ) {
       return true;
     }
 
     return false;
   }
+}
+
+type TierLike = Stripe.Price.Tier | Stripe.PriceCreateParams.Tier;
+
+/**
+ * Tiers in one form, so the ones Stripe returns compare with the ones it was sent.
+ * Stripe returns every amount twice (`unit_amount` and `unit_amount_decimal`), null
+ * for what was left out, and `up_to: null` for the `inf` it was given.
+ */
+function comparableTiers(tiers: readonly TierLike[] | null | undefined): string {
+  const amount = (decimal: unknown, whole: unknown) => {
+    const value = String(decimal ?? whole ?? 0);
+    return value.includes(".") ? value.replace(/0+$/, "").replace(/[.]$/, "") : value;
+  };
+  return JSON.stringify(
+    (tiers ?? []).map((tier) => [
+      String(tier.up_to ?? "inf"),
+      amount(tier.flat_amount_decimal, tier.flat_amount),
+      amount(tier.unit_amount_decimal, tier.unit_amount),
+    ]),
+  );
+}
+
+/**
+ * The limits of a customer-chosen amount. Stripe takes `enabled` but does not
+ * return it, and returns null for a limit that was left out.
+ */
+function comparableCustomAmount(
+  custom: Stripe.Price.CustomUnitAmount | Stripe.PriceCreateParams.CustomUnitAmount | null | undefined,
+): string {
+  if (!custom || ("enabled" in custom && !custom.enabled)) return "none";
+  return JSON.stringify(
+    [custom.maximum, custom.minimum, custom.preset].map((limit) => (limit == null ? null : Number(limit))),
+  );
 }
 
 /** A row as the store has it now, or null when it is not stored yet. */

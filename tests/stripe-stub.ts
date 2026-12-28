@@ -50,15 +50,17 @@ export function makeStripeStub(overrides: Partial<{
         id,
         ...data,
       })),
-      retrieve: vi.fn(async (_id: string) =>
-        overrides.retrievePrice ?? {
+      retrieve: vi.fn(async (_id: string, params?: { expand?: string[] }) => {
+        const { tiers, ...price }: Record<string, unknown> = overrides.retrievePrice ?? {
           id: _id,
           unit_amount: 2900,
           currency: "usd",
           billing_scheme: "per_unit",
           recurring: { interval: "month", interval_count: 1, usage_type: "licensed" },
-        },
-      ),
+        };
+        // Stripe leaves the tiers out unless the request expands them.
+        return params?.expand?.includes("tiers") ? { ...price, tiers } : price;
+      }),
     },
     checkout: {
       sessions: {

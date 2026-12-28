@@ -59,6 +59,12 @@ const session = await catalog.subscriptionCheckout(price, {
   interval/count/usage_type, billing_scheme, tiers_mode, tiers, transform_quantity,
   custom_unit_amount), archiving the old price (`active: false`) and carrying the shared `price_id`
   ULID in metadata.
+- **Errors** — when Stripe answers with an error, the sync throws it and `externalId` stays as it was,
+  so you can sync again. The one exception is a price Stripe says does not exist (`code` is
+  `resource_missing`): the sync creates it again.
+- **Emptied fields** — syncing a product that is already on Stripe replaces its description, unit label
+  and images there, and clears the ones that are empty in your app. Stripe has no way to clear a
+  statement descriptor.
 - **Metadata** — your store keeps `metadata` as you wrote it. Stripe accepts only strings, so its
   copy has each nested value as one JSON string: `{ storefront: { plan: { show: true } } }` becomes
   `storefront` = `{"plan":{"show":true}}`. Metadata over Stripe's limits (50 keys, 40-character keys,

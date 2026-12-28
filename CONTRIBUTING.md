@@ -30,11 +30,15 @@ why `pricingChanged()` matters more than it looks — a false positive there
 
 Traps that have already cost something:
 
-- **Key order is not a pricing change.** `transform_quantity` and
-  `custom_unit_amount` are objects, and the two sides come from different places
-  — Stripe returns its own key order, we build ours. Compare them with
-  `sameShape`, never as JSON strings. `tiers` is a *list*, so its order **is**
-  meaningful and stays compared in order.
+- **Key order is not a pricing change.** `transform_quantity` is an object, and the
+  two sides come from different places — Stripe returns its own key order, we build
+  ours. Compare it with `sameShape`, never as a JSON string.
+
+- **Stripe does not return a price as it was sent.** Tiers come back only
+  with `expand`, with every amount written twice and `up_to: null` for `inf`;
+  `custom_unit_amount` comes back without `enabled`. Compare them with
+  `comparableTiers` and `comparableCustomAmount`. The order of the tiers **is**
+  meaningful and stays compared.
 
 - **`lookup_key` must be sent natively, not just in metadata.**
   `prices.list({ lookup_keys: [...] })` reads only the real field — which is the
@@ -49,9 +53,10 @@ Traps that have already cost something:
   `sameAmount`, never `!==`: null vs undefined is not a price change, and a
   false change archives a live price.
 
-- **`syncPrice`'s `catch` recreates the price.** It is there for a price deleted
-  out from under us, but it will also swallow a genuine API error and create a
-  duplicate. Be careful what you let throw inside it.
+- **Only `resource_missing` from `prices.retrieve` means a price is gone.** Every
+  other Stripe error is thrown. Creating a price after any other error leaves two on
+  sale. `stripe-sync-errors.test.ts` has the same cases as the tests in
+  `laravel-catalog` and `fancy-catalog-py`.
 
 ## Recording a sync
 
