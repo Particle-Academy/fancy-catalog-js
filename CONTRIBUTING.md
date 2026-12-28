@@ -61,7 +61,9 @@ Traps that have already cost something:
   edited row rather than saving the old one over it. Test with stores that return
   copies as well as the in-memory ones, which share references and hide this.
 - **`stripeMetadata` and `src/StripeMetadata.php` in `laravel-catalog` give the
-  same strings.** Change them together.
+  same strings,** and so does `stripe_metadata.py` in `fancy-catalog-py`. Change
+  them together. `tests/fixtures/stripe-metadata-strings.json` is the same file
+  in all three.
 
 ## Features
 
