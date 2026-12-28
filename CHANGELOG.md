@@ -15,6 +15,8 @@ upgrading.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-28
+
 **If you have tiered prices, or prices where the customer chooses the amount:** until
 now every sync replaced those prices at Stripe. You may find archived copies there, and
 subscriptions on older copies keep running on them.
