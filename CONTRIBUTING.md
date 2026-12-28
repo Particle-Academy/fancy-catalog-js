@@ -44,6 +44,7 @@ Traps that have already cost something:
   `prices.list({ lookup_keys: [...] })` reads only the real field — which is the
   entire reason a lookup key exists. Send `transfer_lookup_key` with it, or the
   first reprice of anything with a key fails with *"lookup key already exists"*.
+  Send both on the plain update too, or changing only the key never reaches Stripe.
   Send neither when there is no key: passing null clears a key already on Stripe.
 
 - **`unitAmount` is `number | null`, and null is not zero.** A tiered or

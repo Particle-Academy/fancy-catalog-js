@@ -15,6 +15,10 @@ upgrading.
 
 ## [Unreleased]
 
+**If you have tiered prices, or prices where the customer chooses the amount:** until
+now every sync replaced those prices at Stripe. You may find archived copies there, and
+subscriptions on older copies keep running on them.
+
 ### Fixed
 
 - **A Stripe error no longer makes a second price.** `syncPrice` took every error as
@@ -46,12 +50,22 @@ upgrading.
   of its answer unless they are asked for, and returns them in another form, so they
   always looked changed: each sync archived the price and made a new one. The same
   happened to a price where the customer chooses the amount. Nothing to do. The
-  archived copies can stay, and subscriptions on them keep working.
-- **A removed description, unit label or image list is now removed at Stripe too.**
-  It was left out of the update, so Stripe kept the old one. Usually nothing to do. If
-  somebody typed one of these only in Stripe's dashboard, put it in your app before the
-  next sync, which clears it otherwise. Stripe has no way to clear a statement
-  descriptor, so a removed one still stays there.
+  archived copies can stay.
+- **A removed description is now removed at Stripe too.** It was left out of the
+  update, so Stripe kept the old one. Usually nothing to do. If somebody typed a
+  description only in Stripe's dashboard, put it in your app before the next sync, which
+  clears it otherwise.
+- **An emptied unit label or image list is now cleared at Stripe too.** Only an empty
+  string or an empty list clears it. `null` means your app does not manage the field, and
+  what Stripe has stays. Nothing to do if you store `null`. If you store an empty value and
+  keep the real one only in Stripe's dashboard, store `null` instead. A statement
+  descriptor cannot be cleared at Stripe.
+- **A price switched between recurring and one-time is now replaced at Stripe,** like any
+  other change of pricing. Switching to one-time was never noticed. Usually nothing to
+  do. A price you switched earlier is replaced on its next sync.
+- **A changed lookup key now reaches Stripe when nothing else about the price changed.**
+  It was saved in your store and sent only as metadata, so looking the price up by its new
+  key found nothing. Nothing to do: the next sync sends it.
 
 ## [0.9.0] - 2026-12-28
 

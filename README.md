@@ -62,9 +62,9 @@ const session = await catalog.subscriptionCheckout(price, {
 - **Errors** — when Stripe answers with an error, the sync throws it and `externalId` stays as it was,
   so you can sync again. The one exception is a price Stripe says does not exist (`code` is
   `resource_missing`): the sync creates it again.
-- **Emptied fields** — syncing a product that is already on Stripe replaces its description, unit label
-  and images there, and clears the ones that are empty in your app. Stripe has no way to clear a
-  statement descriptor.
+- **Emptied fields** — syncing a product that is already on Stripe clears its description there when
+  yours is empty or `null`. `unitLabel` and `images` are cleared only by an empty string and an empty
+  list; `null` leaves what Stripe has. Stripe has no way to clear a statement descriptor.
 - **Metadata** — your store keeps `metadata` as you wrote it. Stripe accepts only strings, so its
   copy has each nested value as one JSON string: `{ storefront: { plan: { show: true } } }` becomes
   `storefront` = `{"plan":{"show":true}}`. Metadata over Stripe's limits (50 keys, 40-character keys,

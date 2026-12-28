@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCatalog, type Price, type Product } from "../src/index.js";
+import { createCatalog, type Price } from "../src/index.js";
 import { makeStripeStub } from "./stripe-stub.js";
 
 /**
@@ -169,12 +169,65 @@ it.each([["the same", 500, 0], ["changed", 600, 1]] as const)(
   },
 );
 
+const ONE_TIME: Partial<Price> = { type: "one_time", recurringInterval: null };
+
+it.each<[string, Partial<Price>, Record<string, unknown>, number]>([
+  ["to one-time", ONE_TIME, {}, 1],
+  ["to recurring", {}, { recurring: null }, 1],
+  ["still one-time", ONE_TIME, { recurring: null }, 0],
+])("replaces a price switched between recurring and one-time: %s", async (_name, stored, atStripe, created) => {
+  const { stub, catalog, price, storedId } = await setUp(stored, atStripe);
+
+  await catalog.syncPrice(price);
+
+  expect(stub.prices.create).toHaveBeenCalledTimes(created);
+  expect((await storedId()) === "price_old").toBe(created === 0);
+  if (created) {
+    expect(stub.prices.update.mock.calls).toEqual([["price_old", { active: false }]]);
+    expect("recurring" in stub.prices.create.mock.calls[0]![0]).toBe(price.type === "recurring");
+  }
+});
+
+it("creates a one-time price without a type, which Stripe does not know", async () => {
+  const { stub, catalog, price } = await setUp({ ...ONE_TIME, externalId: null });
+
+  await catalog.syncPrice(price);
+
+  const sent = stub.prices.create.mock.calls[0]![0];
+  expect(sent).not.toHaveProperty("type");
+  expect(sent).not.toHaveProperty("recurring");
+});
+
+it.each<[string, string | null, Record<string, unknown>]>([
+  ["a key", "pro-monthly", { lookup_key: "pro-monthly", transfer_lookup_key: true }],
+  ["no key", null, {}],
+])("sends a lookup key when only that changed, and none when there is none: %s", async (_name, lookupKey, sent) => {
+  const { stub, catalog, price } = await setUp({ lookupKey });
+
+  await catalog.syncPrice(price);
+
+  expect(stub.prices.create).not.toHaveBeenCalled();
+  const { active: _active, metadata: _metadata, ...rest } = stub.prices.update.mock.calls[0]![1];
+  expect(rest).toEqual(sent);
+});
+
 describe("a product's optional fields", () => {
-  it.each<[string, Partial<Product>]>([
-    ["null", { description: null, unitLabel: null, images: null }],
-    ["empty", { description: "", unitLabel: "", images: [] }],
-  ])("are cleared at Stripe when removed: %s", async (_name, fields) => {
+  it("are left alone when the app does not manage them, but a removed description is cleared", async () => {
     const { stub, catalog } = await setUp();
+    const fields = { description: null, unitLabel: null, images: null };
+    await catalog.syncProduct(await catalog.createProduct({ name: "Pro", externalId: "prod_y", ...fields }));
+    await catalog.syncProduct(await catalog.createProduct({ name: "Pro", externalId: "prod_z" }));
+
+    for (const [, sent] of stub.products.update.mock.calls) {
+      expect(sent).toMatchObject({ description: "" });
+      expect(sent).not.toHaveProperty("unit_label");
+      expect(sent).not.toHaveProperty("images");
+    }
+  });
+
+  it("are cleared at Stripe when the app emptied them", async () => {
+    const { stub, catalog } = await setUp();
+    const fields = { description: "", unitLabel: "", images: [] };
     await catalog.syncProduct(await catalog.createProduct({ name: "Pro", externalId: "prod_y", ...fields }));
 
     const sent = stub.products.update.mock.calls[0]![1];
@@ -187,7 +240,7 @@ describe("a product's optional fields", () => {
     const { stub, catalog } = await setUp();
     const fields = { description: "All of it", unitLabel: "seat", images: ["https://example.com/a.png"] };
     await catalog.syncProduct(await catalog.createProduct({ name: "Pro", externalId: "prod_y", ...fields }));
-    await catalog.syncProduct(await catalog.createProduct({ name: "New", description: "" }));
+    await catalog.syncProduct(await catalog.createProduct({ name: "New", description: "", unitLabel: "", images: [] }));
 
     expect(stub.products.update.mock.calls[0]![1]).toMatchObject({
       description: "All of it",

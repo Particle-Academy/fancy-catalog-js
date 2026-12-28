@@ -93,12 +93,13 @@ export class StripeCatalogSync {
       if (product.externalId) {
         await this.stripe.products.update(product.externalId, {
           ...stripeProductData,
-          // Stripe keeps a field the request leaves out, so one that was removed
-          // here is sent empty, which clears it. Stripe has no way to clear
+          // Stripe keeps a field the request leaves out, and clears one that is
+          // sent empty. For unitLabel and images null means the app does not manage
+          // the field, so whatever Stripe has stays. Stripe has no way to clear
           // statement_descriptor.
           description: product.description || "",
-          unit_label: product.unitLabel || "",
-          images: product.images?.length ? product.images : "",
+          ...(product.unitLabel != null ? { unit_label: product.unitLabel } : {}),
+          ...(product.images != null ? { images: product.images.length ? product.images : "" } : {}),
         });
       } else {
         const before = await storedContents(this.products, product.id);
@@ -173,10 +174,12 @@ export class StripeCatalogSync {
         await this.stripe.prices.update(price.externalId, { active: false });
         await create();
       } else {
-        // Only metadata / active status changed.
+        // Only metadata / active status / lookup key changed. Without the key here,
+        // changing just the key would be saved locally and never reach Stripe.
         await this.stripe.prices.update(price.externalId, {
           active: price.active,
           metadata: stripePriceData.metadata,
+          ...(price.lookupKey ? { lookup_key: price.lookupKey, transfer_lookup_key: true } : {}),
         });
       }
 
@@ -312,6 +315,7 @@ export class StripeCatalogSync {
     if (!sameAmount(existing.unit_amount, price.unitAmount)) return true;
     if (existing.currency !== price.currency.toLowerCase()) return true;
 
+    if (Boolean(existing.recurring) !== Boolean(data.recurring)) return true;
     if (price.type === "recurring") {
       const desired = data.recurring;
       if (existing.recurring?.interval !== desired?.interval) return true;
