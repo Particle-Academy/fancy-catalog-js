@@ -11,7 +11,7 @@ import { MoneyPrecisionError, currencyExponent, formatMinorUnits, lineTotal, toM
  */
 
 /** Moved deliberately, with the range in package.json. A pin that follows disk asserts nothing. */
-const PINNED_SUITE_VERSION = "0.71.0";
+const PINNED_SUITE_VERSION = "0.72.0";
 
 function run(c: ConformanceCase): unknown {
   const input = c.input as any; // rows are JSON

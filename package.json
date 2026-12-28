@@ -75,7 +75,7 @@
         }
     },
     "devDependencies": {
-        "@particle-academy/fancy-conformance": "^0.71.0",
+        "@particle-academy/fancy-conformance": "^0.72.0",
         "@particle-academy/fancy-query": "^0.8.0",
         "@tanstack/react-query": "^5.102.8",
         "@types/node": "^22",
