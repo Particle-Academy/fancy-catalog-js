@@ -59,6 +59,12 @@ Traps that have already cost something:
   sale. `stripe-sync-errors.test.ts` has the same cases as the tests in
   `laravel-catalog` and `fancy-catalog-py`.
 
+- **Every create sends an idempotency key, and the key covers everything sent.**
+  `stripeIdempotencyKey` hashes the row's id, all the parameters and the Stripe id being
+  replaced. Leave one out and Stripe refuses the key, or returns the archived price when
+  an amount changes and changes back. No time or randomness: a retry must give the same key.
+  Change it together with `laravel-catalog` and `fancy-catalog-py`: `tests/fixtures/stripe-idempotency-keys.json` is the same file in all three.
+
 ## Recording a sync
 
 - **A row edited while the sync ran is not stamped.** `rowContents` compares what

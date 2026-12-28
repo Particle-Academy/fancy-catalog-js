@@ -13,6 +13,7 @@ import type Stripe from "stripe";
 import type { Price, Product, ConnectionTestResult } from "./types.js";
 import type { PriceStore, ProductStore } from "./stores.js";
 import { rowContents } from "./row-contents.js";
+import { stripeIdempotencyKey } from "./stripe-idempotency-key.js";
 import { stripeMetadata } from "./stripe-metadata.js";
 
 /** A logger sink; defaults to no-op (PHP used Laravel's Log facade). */
@@ -103,7 +104,11 @@ export class StripeCatalogSync {
         });
       } else {
         const before = await storedContents(this.products, product.id);
-        const stripeProduct = await this.stripe.products.create(stripeProductData);
+        const key = await stripeIdempotencyKey("product", product.id, stripeProductData);
+        const stripeProduct = await this.stripe.products.create(
+          stripeProductData,
+          ...(key ? [{ idempotencyKey: key }] : []),
+        );
         await saveExternalId(this.products, product, before, stripeProduct.id);
       }
 
@@ -160,7 +165,12 @@ export class StripeCatalogSync {
       const before = await storedContents(this.prices, price.id);
 
       const create = async () => {
-        const created = await this.stripe.prices.create(stripePriceData);
+        // externalId still names the price this one replaces, if there is one.
+        const key = await stripeIdempotencyKey("price", price.id, stripePriceData, price.externalId);
+        const created = await this.stripe.prices.create(
+          stripePriceData,
+          ...(key ? [{ idempotencyKey: key }] : []),
+        );
         await saveExternalId(this.prices, price, before, created.id);
       };
 
