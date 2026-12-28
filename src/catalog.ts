@@ -22,6 +22,7 @@ import {
   type ProductFeatureStore,
   type ProductStore,
 } from "./stores.js";
+import { rowContents } from "./row-contents.js";
 import { StripeCatalogSync, type CatalogLogger } from "./stripe-catalog-sync.js";
 import {
   StripeCheckout,
@@ -85,14 +86,24 @@ export class Catalog {
   }
 
   async syncProductAndPrices(product: Product): Promise<Product> {
+    // What the store holds before the sync, to spot a row edited while it runs.
+    const stored = await this.products.find(product.id);
+    const productBefore = stored && rowContents(stored);
+    const pricesBefore = new Map<string, string>();
+    for (const price of await this.prices.forProduct(product.id)) {
+      pricesBefore.set(price.id, rowContents(price));
+    }
+
     const result = await this.sync.syncProductAndPrices(product);
-    // Stamp last_synced_at on the product + its prices (the PHP job did this).
-    const now = new Date();
-    result.lastSyncedAt = now;
-    await this.products.save(result);
+
+    // Stamp lastSyncedAt on the product and its prices, as the PHP job does.
+    if (recordSync(result, productBefore ?? rowContents(result))) {
+      await this.products.save(result);
+    }
     for (const price of await this.prices.forProduct(result.id)) {
-      price.lastSyncedAt = now;
-      await this.prices.save(price);
+      if (recordSync(price, pricesBefore.get(price.id))) {
+        await this.prices.save(price);
+      }
     }
     await this.onProductSynced?.(result.id);
     return result;
@@ -175,6 +186,23 @@ export class Catalog {
     };
     return this.productFeatures.setConfig(config);
   }
+}
+
+/**
+ * Mark a row as synced unless it changed since `before`: Stripe has not seen
+ * that change. Returns whether the row needs saving.
+ */
+function recordSync(row: Product | Price, before: string | undefined): boolean {
+  if (rowContents(row) === before) {
+    row.lastSyncedAt = new Date();
+    return true;
+  }
+  // An earlier stamp that is not older than the edit would hide it.
+  if (row.lastSyncedAt && !(row.updatedAt && row.updatedAt > row.lastSyncedAt)) {
+    row.lastSyncedAt = null;
+    return true;
+  }
+  return false;
 }
 
 export function createCatalog(opts: CreateCatalogOptions): Catalog {

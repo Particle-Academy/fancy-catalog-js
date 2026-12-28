@@ -53,6 +53,16 @@ Traps that have already cost something:
   out from under us, but it will also swallow a genuine API error and create a
   duplicate. Be careful what you let throw inside it.
 
+## Recording a sync
+
+- **A row edited while the sync ran is not stamped.** `rowContents` compares what
+  the store held before and after, because an app need not maintain `updatedAt`.
+- **`save()` writes a whole row,** so `saveExternalId` puts the Stripe id on the
+  edited row rather than saving the old one over it. Test with stores that return
+  copies as well as the in-memory ones, which share references and hide this.
+- **`stripeMetadata` and `src/StripeMetadata.php` in `laravel-catalog` give the
+  same strings.** Change them together.
+
 ## Features
 
 `fancy-features` owns the `FeatureSource` contract; this package mirrors it and

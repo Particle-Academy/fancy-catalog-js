@@ -7,6 +7,10 @@
  * Soft-delete semantics mirror the PHP `SoftDeletes` trait: `all()` /
  * `find()` exclude rows whose `deletedAt` is set unless `withTrashed` is
  * passed; `remove()` is a soft delete (sets `deletedAt`).
+ *
+ * A sync calls `save()` to record `externalId` and `lastSyncedAt`. If you compare
+ * `updatedAt` with `lastSyncedAt` to find rows that need a sync, do not let that
+ * save move `updatedAt`, or every synced row looks edited.
  */
 
 import type {

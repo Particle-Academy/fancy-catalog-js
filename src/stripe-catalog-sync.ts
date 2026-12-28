@@ -12,6 +12,8 @@
 import type Stripe from "stripe";
 import type { Price, Product, ConnectionTestResult } from "./types.js";
 import type { PriceStore, ProductStore } from "./stores.js";
+import { rowContents } from "./row-contents.js";
+import { stripeMetadata } from "./stripe-metadata.js";
 
 /** A logger sink; defaults to no-op (PHP used Laravel's Log facade). */
 export interface CatalogLogger {
@@ -68,12 +70,11 @@ export class StripeCatalogSync {
       const stripeProductData: Stripe.ProductCreateParams = {
         name: product.name,
         active: product.active,
-        metadata: {
-          ...stringifyMetadata(product.metadata),
+        metadata: stripeMetadata(product.metadata, {
           product_id: product.id,
           // Stripe Products do not support lookup keys directly; store in metadata.
           product_lookup_key: product.lookupKey ?? "",
-        },
+        }),
       };
 
       if (product.description) {
@@ -92,9 +93,9 @@ export class StripeCatalogSync {
       if (product.externalId) {
         await this.stripe.products.update(product.externalId, stripeProductData);
       } else {
+        const before = await storedContents(this.products, product.id);
         const stripeProduct = await this.stripe.products.create(stripeProductData);
-        product.externalId = stripeProduct.id;
-        await this.products.save(product);
+        await saveExternalId(this.products, product, before, stripeProduct.id);
       }
 
       return product;
@@ -147,6 +148,7 @@ export class StripeCatalogSync {
       }
 
       const stripePriceData = this.buildPriceData(price, product);
+      const before = await storedContents(this.prices, price.id);
 
       if (price.externalId) {
         try {
@@ -156,8 +158,7 @@ export class StripeCatalogSync {
             // Archive old (immutable) price, then create the replacement.
             await this.stripe.prices.update(price.externalId, { active: false });
             const created = await this.stripe.prices.create(stripePriceData);
-            price.externalId = created.id;
-            await this.prices.save(price);
+            await saveExternalId(this.prices, price, before, created.id);
           } else {
             // Only metadata / active status changed.
             await this.stripe.prices.update(price.externalId, {
@@ -168,13 +169,11 @@ export class StripeCatalogSync {
         } catch {
           // Price doesn't exist in Stripe anymore — recreate it.
           const created = await this.stripe.prices.create(stripePriceData);
-          price.externalId = created.id;
-          await this.prices.save(price);
+          await saveExternalId(this.prices, price, before, created.id);
         }
       } else {
         const created = await this.stripe.prices.create(stripePriceData);
-        price.externalId = created.id;
-        await this.prices.save(price);
+        await saveExternalId(this.prices, price, before, created.id);
       }
 
       return price;
@@ -203,13 +202,12 @@ export class StripeCatalogSync {
       product: product.externalId ?? undefined,
       currency: price.currency.toLowerCase(),
       active: price.active,
-      metadata: {
-        ...stringifyMetadata(price.metadata),
+      metadata: stripeMetadata(price.metadata, {
         // Shared internal ULID linking archived + replacement Stripe prices.
         price_id: price.id,
         product_id: price.productId,
         lookup_key: price.lookupKey ?? "",
-      },
+      }),
     };
 
     // Stripe Prices support lookup_key NATIVELY, and the metadata copy above is
@@ -330,17 +328,34 @@ export class StripeCatalogSync {
   }
 }
 
-/** Stripe metadata values must be strings; coerce arbitrary metadata. */
-function stringifyMetadata(
-  metadata: Record<string, unknown> | null | undefined,
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (!metadata) return out;
-  for (const [k, v] of Object.entries(metadata)) {
-    if (v == null) continue;
-    out[k] = typeof v === "string" ? v : JSON.stringify(v);
-  }
-  return out;
+/** A row as the store has it now, or null when it is not stored yet. */
+async function storedContents(
+  store: ProductStore | PriceStore,
+  id: string,
+): Promise<string | null> {
+  const row = await store.find(id, { withTrashed: true });
+  return row ? rowContents(row) : null;
+}
+
+/**
+ * Save the id Stripe assigned. `save()` writes a whole row, so when the stored
+ * row was edited while Stripe was answering, the id goes onto the edited row
+ * instead of writing the old one over it.
+ */
+async function saveExternalId<T extends Product | Price>(
+  store: {
+    find(id: string, opts?: { withTrashed?: boolean }): T | null | Promise<T | null>;
+    save(row: T): T | Promise<T>;
+  },
+  row: T,
+  before: string | null,
+  externalId: string,
+): Promise<void> {
+  row.externalId = externalId;
+  const current = await store.find(row.id, { withTrashed: true });
+  const edited = current !== null && before !== null && rowContents(current) !== before;
+  if (edited) current.externalId = externalId;
+  await store.save(edited ? current : row);
 }
 
 function errorMessage(e: unknown): string {

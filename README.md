@@ -59,6 +59,13 @@ const session = await catalog.subscriptionCheckout(price, {
   interval/count/usage_type, billing_scheme, tiers_mode, tiers, transform_quantity,
   custom_unit_amount), archiving the old price (`active: false`) and carrying the shared `price_id`
   ULID in metadata.
+- **Metadata** — your store keeps `metadata` as you wrote it. Stripe accepts only strings, so its
+  copy has each nested value as one JSON string: `{ storefront: { plan: { show: true } } }` becomes
+  `storefront` = `{"plan":{"show":true}}`. Metadata over Stripe's limits (50 keys, 40-character keys,
+  500-character values, no square brackets in keys) throws `StripeMetadataError`, which names the key,
+  and that product or price is not sent.
+- **`lastSyncedAt`** — `syncProductAndPrices` sets it on the product and its prices, except on a row
+  edited while the sync ran: that edit still needs a sync.
 - **`StripeCheckout`** — `checkout.sessions.create` for subscription (`subscription_data.metadata` +
   `trial_period_days`) and one-time (`payment_intent_data.metadata` + `invoice_creation`).
 - **Stores** — `ProductStore` / `PriceStore` / `ProductFeatureStore` interfaces + soft-delete-aware

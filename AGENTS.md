@@ -46,6 +46,12 @@ PHP twin is `laravel-catalog`.
 
 - **A plan is a Product with a recurring Price. There is no Plan model.** A product
   needs at least one price before it can sync.
+- **Metadata reaches Stripe as strings.** A nested value is one JSON string there;
+  parse it if you read it back from Stripe. Metadata over Stripe's limits (50
+  keys, 40-character keys, 500-character values) throws `StripeMetadataError` and
+  that product or price is not sent.
+- **A store's `save()` must not move `updatedAt` for a sync** if you compare it
+  with `lastSyncedAt`, or every synced row looks edited.
 - **Prices are immutable on Stripe.** A pricing change archives the old price
   (`active: false`) and creates a replacement, so the Stripe price id changes.
 - **Money is integer minor units** (`unitAmount: 2900` is 29.00), never floats. A

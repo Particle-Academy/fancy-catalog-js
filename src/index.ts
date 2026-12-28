@@ -14,6 +14,7 @@ export * from "./types.js";
 export * from "./stores.js";
 export { StripeCatalogSync } from "./stripe-catalog-sync.js";
 export type { CatalogLogger, StripeCatalogSyncOptions } from "./stripe-catalog-sync.js";
+export { StripeMetadataError } from "./stripe-metadata.js";
 export { StripeCheckout } from "./stripe-checkout.js";
 export type { CheckoutArgs, OneTimeCheckoutArgs } from "./stripe-checkout.js";
 export { Catalog, createCatalog } from "./catalog.js";
