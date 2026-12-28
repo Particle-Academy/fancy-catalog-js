@@ -15,6 +15,8 @@ upgrading.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-28
+
 ### Fixed
 
 - A product or price edited while `syncProductAndPrices` was running was marked
