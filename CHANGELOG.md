@@ -34,6 +34,11 @@ upgrading.
   `prices.create`: the key is there. A test that expects exactly one argument needs the
   second one added.
 
+### Security
+
+- Syncing a tiered price no longer takes very long when a tier amount holds an extremely
+  long run of zeros; you do not need to do anything.
+
 ## [0.9.1] - 2026-12-28
 
 **If you have tiered prices, or prices where the customer chooses the amount:** until

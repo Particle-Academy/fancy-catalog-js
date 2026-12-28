@@ -361,6 +361,16 @@ export class StripeCatalogSync {
   }
 }
 
+/** `1.50` as `1.5` and `2.00` as `2`. A whole number such as `100` stays as it is. */
+export function withoutTrailingZeros(value: string): string {
+  if (!value.includes(".")) return value;
+  // Counted by hand: a trailing-zeros regex backtracks on a long run of zeros.
+  let end = value.length;
+  while (value[end - 1] === "0") end--;
+  if (value[end - 1] === ".") end--;
+  return value.slice(0, end);
+}
+
 type TierLike = Stripe.Price.Tier | Stripe.PriceCreateParams.Tier;
 
 /**
@@ -369,10 +379,7 @@ type TierLike = Stripe.Price.Tier | Stripe.PriceCreateParams.Tier;
  * for what was left out, and `up_to: null` for the `inf` it was given.
  */
 function comparableTiers(tiers: readonly TierLike[] | null | undefined): string {
-  const amount = (decimal: unknown, whole: unknown) => {
-    const value = String(decimal ?? whole ?? 0);
-    return value.includes(".") ? value.replace(/0+$/, "").replace(/[.]$/, "") : value;
-  };
+  const amount = (decimal: unknown, whole: unknown) => withoutTrailingZeros(String(decimal ?? whole ?? 0));
   return JSON.stringify(
     (tiers ?? []).map((tier) => [
       String(tier.up_to ?? "inf"),
