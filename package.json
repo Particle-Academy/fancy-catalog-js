@@ -1,6 +1,6 @@
 {
     "name": "@particle-academy/fancy-catalog",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "description": "Headless Stripe catalog (products, prices, plans, checkout) with a pluggable feature source. The framework-agnostic Node/TypeScript mirror of the PHP particle-academy/laravel-catalog.",
     "repository": {
         "type": "git",
@@ -75,7 +75,7 @@
         }
     },
     "devDependencies": {
-        "@particle-academy/fancy-conformance": "^0.72.0",
+        "@particle-academy/fancy-conformance": "^0.74.0",
         "@particle-academy/fancy-query": "^0.8.0",
         "@tanstack/react-query": "^5.102.8",
         "@types/node": "^22",

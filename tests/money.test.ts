@@ -18,7 +18,7 @@ import {
  */
 
 /** Moved deliberately, with the range in package.json. A pin that follows disk asserts nothing. */
-const PINNED_SUITE_VERSION = "0.72.0";
+const PINNED_SUITE_VERSION = "0.74.0";
 
 function run(c: ConformanceCase): unknown {
   const input = c.input as any; // rows are JSON
@@ -48,7 +48,7 @@ it("agrees with shared/money-minor-units", () => {
   console.info(`\n${formatSummary(summary)}`); // pass or fail: silence reads as coverage
   expect(summary.ok, formatSummary(summary)).toBe(true);
   // Every row RAN: "ok" over zero rows would also be true.
-  expect(summary.passed).toBe(26);
+  expect(summary.passed).toBe(34);
   expect(summary.skipped).toBe(0);
 });
 
