@@ -20,7 +20,7 @@ const product = await catalog.createProduct({ name: "Pro Plan" });
 const price = await catalog.createPrice({
   productId: product.id,
   currency: "USD",
-  unitAmount: 2900, // cents
+  unitAmount: 2900, // minor units; toMinorUnitsFor("29.00", "USD") converts what a person typed
   type: "recurring",
   recurringInterval: "month",
   pricingModel: "flat_recurring",

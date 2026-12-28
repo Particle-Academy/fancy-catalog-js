@@ -15,6 +15,47 @@ upgrading.
 
 ## [Unreleased]
 
+**If you sell in Ugandan shillings (UGX), check your prices before you upgrade.
+If you have no UGX prices, do nothing.**
+
+Stripe takes UGX amounts with two decimals that are always 00: 5 UGX is `500`
+([special cases](https://docs.stripe.com/currencies#special-cases)). This package
+treated UGX as a currency without decimals. So a price stored as `5000` to mean
+5,000 UGX has been charging 50 UGX. Upgrading does not change the stored number or
+what Stripe charges for it, but the same price now also reads as 50 UGX.
+
+To list them (this only reads):
+
+```ts
+(await catalog.prices.all()).filter((price) => price.currency.toUpperCase() === "UGX");
+```
+
+Each of them charges its amount divided by 100. Compare that with the price you meant:
+
+- If they match, leave the price alone.
+- If you meant 100 times more, multiply the amount by 100, once, and sync the
+  product. Do the same for amounts in its tiers or custom amount. A Stripe price
+  cannot be edited, so the sync archives the old one and creates a new one.
+  Subscriptions already running stay on the old price until you move them.
+- An amount that is not a multiple of 100 is wrong either way: UGX has no fractions.
+
+### Fixed
+
+- **BREAKING for UGX:** `currencyExponent("UGX")` is now `2`, not `0`, and UGX
+  is no longer in `ZERO_DECIMAL_CURRENCIES`.
+  `toMinorUnits("5000", currencyExponent("UGX"))` is `500000`, and
+  `formatMinorUnits(5000, currencyExponent("UGX"))` is `"50.00"`.
+  If you multiply UGX amounts by 100 yourself to correct for the old answer, stop
+  when you upgrade.
+
+### Added
+
+- `toMinorUnitsFor("5000", "UGX")` converts an amount in a named currency. It refuses
+  a fraction the currency cannot have, such as `5.50` UGX, ISK or JPY, with
+  `MoneyPrecisionError`. `toMinorUnits` takes only a number of decimals, so it cannot
+  tell UGX from USD and accepts `5.50`. `WHOLE_UNIT_CURRENCIES` lists ISK
+  and UGX. Nothing to do; use it where you convert what a person typed.
+
 ## [0.8.0] - 2026-12-28
 
 ### Fixed

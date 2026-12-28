@@ -3,7 +3,14 @@ import { readFileSync } from "node:fs";
 import { formatSummary, runTable, suiteVersion, type ConformanceCase } from "@particle-academy/fancy-conformance";
 import { expect, it } from "vitest";
 
-import { MoneyPrecisionError, currencyExponent, formatMinorUnits, lineTotal, toMinorUnits } from "../src/index";
+import {
+  MoneyPrecisionError,
+  currencyExponent,
+  formatMinorUnits,
+  lineTotal,
+  toMinorUnits,
+  toMinorUnitsFor,
+} from "../src/index";
 
 /**
  * The shared money table, plus the refusals a table of return values cannot
@@ -20,6 +27,10 @@ function run(c: ConformanceCase): unknown {
       return toMinorUnits(input.amount, input.exponent);
     case "formatMinorUnits":
       return formatMinorUnits(input.minor, input.exponent);
+    case "currencyExponent":
+      return currencyExponent(input.currency);
+    case "toMinorUnitsFor":
+      return toMinorUnitsFor(input.amount, input.currency);
     case "lineTotal":
       return lineTotal(input.unitAmount, input.quantity);
   }
@@ -82,6 +93,26 @@ it("never answers negative zero", () => {
   expect(lineTotal(-5, 0)).toBe(0);
 });
 
-it.each([["usd", 2], [" JPY ", 0], ["kwd", 3], ["XOF", 0], ["EUR", 2]])("looks up the exponent of %s", (currency, exponent) => {
+it.each([
+  ["usd", 2], [" JPY ", 0], ["kwd", 3], ["XOF", 0], ["EUR", 2],
+  ["UGX", 2], ["isk", 2], ["HUF", 2], ["TWD", 2],
+])("looks up the exponent of %s", (currency, exponent) => {
   expect(currencyExponent(currency)).toBe(exponent);
 });
+
+// The examples on https://docs.stripe.com/currencies#special-cases.
+it.each([
+  ["5", "UGX", 500], ["5.00", " ugx ", 500], ["5", "ISK", 500], ["-5", "UGX", -500],
+  ["10.45", "HUF", 1045], ["800.45", "TWD", 80045],
+  ["19.99", "USD", 1999], ["1000", "JPY", 1000], ["1.005", "KWD", 1005],
+])("converts %s %s to %i", (amount, currency, minor) => {
+  expect(toMinorUnitsFor(amount, currency)).toBe(minor);
+});
+
+it.each([["5.50", "UGX"], ["5.005", "ugx"], ["0.01", "ISK"], ["5.5", "JPY"]])(
+  "refuses %s %s, a currency that cannot have a fraction",
+  (amount, currency) => {
+    expect(() => toMinorUnitsFor(amount, currency)).toThrow(MoneyPrecisionError);
+    expect(() => toMinorUnitsFor(amount, currency)).toThrow(`${currency.toUpperCase()} cannot have a fraction`);
+  },
+);

@@ -22,10 +22,12 @@ export type { CatalogStores, CreateCatalogOptions } from "./catalog.js";
 export {
   MoneyPrecisionError,
   THREE_DECIMAL_CURRENCIES,
+  WHOLE_UNIT_CURRENCIES,
   ZERO_DECIMAL_CURRENCIES,
   currencyExponent,
   formatMinorUnits,
   lineTotal,
   toMinorUnits,
+  toMinorUnitsFor,
 } from "./money.js";
 export { catalogLive } from "./live";

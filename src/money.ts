@@ -10,11 +10,21 @@
  * PHP and Python versions of this package also run.
  */
 
-/** Currencies with no minor unit, per Stripe's zero-decimal list. */
+/**
+ * Currencies whose amounts Stripe takes as they are. Stripe also lists UGX as
+ * zero-decimal, but takes its amounts with two decimals: see below.
+ */
 export const ZERO_DECIMAL_CURRENCIES: ReadonlySet<string> = new Set([
   "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA",
-  "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
+  "PYG", "RWF", "VND", "VUV", "XAF", "XOF", "XPF",
 ]);
+
+/**
+ * Currencies that have no fractions, but whose amounts Stripe takes with two
+ * decimals that are always 00: 5 UGX is 500.
+ * https://docs.stripe.com/currencies#special-cases
+ */
+export const WHOLE_UNIT_CURRENCIES: ReadonlySet<string> = new Set(["ISK", "UGX"]);
 
 /**
  * Currencies with three minor digits. Stripe also wants these amounts to be a
@@ -31,11 +41,36 @@ export class MoneyPrecisionError extends Error {
   override name = "MoneyPrecisionError";
 }
 
-/** How many minor digits a currency has: 0, 2 or 3. */
+/** How many minor digits Stripe's amounts in a currency have: 0, 2 or 3. */
 export function currencyExponent(currency: string): number {
   const code = currency.trim().toUpperCase();
   if (ZERO_DECIMAL_CURRENCIES.has(code)) return 0;
   return THREE_DECIMAL_CURRENCIES.has(code) ? 3 : 2;
+}
+
+/**
+ * An amount in a named currency to whole minor units: `"5"` UGX is 500.
+ *
+ * Unlike `toMinorUnits`, it knows the currency, so it also refuses a fraction of
+ * one that has two decimals on Stripe but no fractions (ISK, UGX).
+ *
+ * @throws MoneyPrecisionError when the currency cannot have the amount's fraction
+ * @throws RangeError when it is not a plain decimal, or the result is past `Number.MAX_SAFE_INTEGER`
+ * @throws TypeError for anything but a string
+ */
+export function toMinorUnitsFor(amount: string, currency: string): number {
+  const code = currency.trim().toUpperCase();
+  const exponent = currencyExponent(code);
+
+  if (exponent === 0 || WHOLE_UNIT_CURRENCIES.has(code)) {
+    try {
+      toMinorUnits(amount, 0);
+    } catch (error) {
+      if (!(error instanceof MoneyPrecisionError)) throw error;
+      throw new MoneyPrecisionError(`${code} cannot have a fraction. Round it deliberately before converting.`);
+    }
+  }
+  return toMinorUnits(amount, exponent);
 }
 
 /**
